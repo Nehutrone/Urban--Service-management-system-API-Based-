@@ -1,0 +1,15 @@
+@import "tailwindcss";
+
+.nav-link {
+    @apply relative text-gray-700 font-medium hover:text-blue-600 transition;
+  }
+  
+  .nav-link::after {
+    content: "";
+    @apply absolute left-0 -bottom-1 w-0 h-0.5 bg-blue-600 transition-all duration-300;
+  }
+  
+  .nav-link:hover::after {
+    @apply w-full;
+  }
+  

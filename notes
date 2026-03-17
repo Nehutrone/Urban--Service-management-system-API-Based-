@@ -1,0 +1,157 @@
+Urban Services Application schema 
+Tables
+
+
+
+1. users 
+Field Name    Data Type    Notes 
+id    INTEGER (PK)    Auto-increment primary key 
+email    VARCHAR(255)    Unique, indexed 
+password_hash    VARCHAR(255)    Hashed password 
+role    ENUM(admin,customer,serviceman)    User role 
+is_active    BOOLEAN    Default TRUE 
+created_at    TIMESTAMP    Default NOW() 
+
+
+
+
+
+2. profiles 
+Field Name    Data Type    Notes 
+id    INTEGER (PK)    Auto-increment 
+user_id    INTEGER (FK → users.id)    One-to-one relation 
+name    VARCHAR(100)    Full name 
+phone    VARCHAR(20)    Indexed 
+address    TEXT    Street address 
+city    VARCHAR(100)    City 
+pincode    VARCHAR(10)    Postal code 
+avatar_url    VARCHAR(255)    Profile picture 
+bio    TEXT    Optional 
+
+3. servicemen 
+Field Name    Data Type    Notes 
+id    INTEGER (PK)    Auto-increment 
+user_id    INTEGER (FK → users.id)    Linked to user 
+skills    
+JSON / TEXT    Carpenter, Plumber, Electrician 
+rating    FLOAT    Avg rating (0–5) 
+service_area    VARCHAR(100)    City/region 
+is_verified    BOOLEAN    Admin approval 
+
+4. services 
+Field Name    Data Type    Notes 
+id    INTEGER (PK)    Auto-increment 
+category    ENUM(carpenter,plumber,electrician)    Service type 
+name    VARCHAR(100)    Service name 
+base_price    DECIMAL(10,2)    Default charge 
+unit    ENUM(hour,visit)    Pricing unit 
+is_active    BOOLEAN    Default TRUE 
+
+5. Bookings 
+Field Name    Data Type    Notes 
+id    INTEGER (PK)    Auto-increment 
+customer_id    INTEGER (FK → users.id)    Customer 
+serviceman_id    INTEGER (FK → users.id)    Assigned serviceman 
+service_id    INTEGER (FK → services.id)    Service booked 
+status    ENUM(requested,accepted,admin_confirmed,in_progress,completed,cancelled)    
+Booking lifecycle 
+scheduled_at    TIMESTAMP    Scheduled time 
+address    TEXT    Service location 
+notes    TEXT    Optional 
+created_at    TIMESTAMP    Default NOW() 
+
+6. Charges 
+Field Name    Data Type    Notes 
+id    INTEGER (PK)    Auto-increment 
+booking_id    INTEGER (FK → bookings.id)    Linked booking 
+subtotal    DECIMAL(10,2)    Base price 
+taxes    DECIMAL(10,2)    Tax amount 
+discount    DECIMAL(10,2)    Discount applied 
+total    DECIMAL(10,2)    Final charge 
+currency    VARCHAR(10)    e.g., INR 
+
+7. invoices 
+Field Name    Data Type    Notes 
+id    INTEGER (PK)    Auto-increment 
+booking_id    INTEGER (FK → bookings.id)    Linked booking 
+number    VARCHAR(50)    Unique invoice number 
+pdf_url    VARCHAR(255)    Link to PDF 
+issued_at    TIMESTAMP    Invoice date 
+paid_status    ENUM(unpaid,paid,refunded)    Payment status 
+
+8. email_logs 
+Field Name    Data Type    Notes 
+id    INTEGER (PK)    Auto-increment 
+to    VARCHAR(255)    Recipient email 
+subject    VARCHAR(255)    Email subject 
+template    VARCHAR(100)    Template name 
+status    ENUM(sent,failed)    Delivery status 
+error    TEXT    Error message if failed 
+sent_at    TIMESTAMP    Sent time
+
+
+
+
+User → Profile → One-to-One
+Har user ka ek hi profile hai.
+Profile.user_id → ForeignKey(users.id, unique=True)
+User → Servicemen → One-to-One (sirf servicemen ke liye)
+Agar user role serviceman hai to uska ek serviceman profile hoga.
+Serviceman.user_id → ForeignKey(users.id, unique=True)
+User → Bookings → One-to-Many
+Customer ke bookings → customer_id
+Serviceman ke bookings → serviceman_id
+Ek user multiple bookings me appear kar sakta hai.
+Service → Bookings → One-to-Many
+Ek service multiple bookings me ho sakti hai.
+Booking.service_id → ForeignKey(services.id)
+
+Booking → Charges → One-to-One
+Har booking ka ek hi charge record.
+Charge.booking_id → ForeignKey(bookings.id, unique=True)
+Booking → Invoice → One-to-One
+Har booking ka ek hi invoice record.
+Invoice.booking_id → ForeignKey(bookings.id, unique=True)
+
+Email Logs → independent
+Email logs notifications ke liye track karte hain.
+to me recipient email store hota hai.
+
+🔹 Full Flow (High Level)
+Admin login → add services / verify servicemen
+Customer login → view services → book a service
+Booking created → assign serviceman
+ServiceMan completes service → status updated
+Charges calculated → invoice generated
+Email logs track notifications
+
+Schema	Kis ke liye hai?	Use kab hota hai?
+UserBase	common data structure	create/update/response sab me
+UserCreate	request schema	POST / register me
+UserUpdate	patch schema	PUT/PATCH me
+UserOut	response schema	client ko clean JSON bhejne me
+
+UserOut backend → frontend data return karta hai
+
+Jab tum SQLAlchemy ka User object return karogi
+
+UserOut us object ko safe JSON format me convert karega
+UserOut ka REAL kaam kya hai?
+→ “Database object ko JSON me convert karna
+
+→ unsafe fields hide karna
+→ final output give to frontend”
+
+Tumhe class Config isliye likhna hota hai Because:
+
+👉 FastAPI database se SQLAlchemy objects return karta hai
+👉 Pydantic by default unhe accept nahi karta
+👉 Config → from_attributes = True batata hai:
+
+“Jo ORM object aa raha hai, uske attributes se fields le kar Pydantic model banao.”
+
+in registarion password hash ho kar password_hash me save hota hai
+in login first password  verify hota hai jwt token genrate karta hain
+
+get_profile only valid token k sath accessible hai 
+and the logout client side token remove ho jata 
